@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"unsafe"
 
-	"pipelined.dev/audio/vst2"
+	"github.com/cwbudde/vst2"
 	"pipelined.dev/signal"
 )
 
@@ -165,9 +165,9 @@ func pluginPath() string {
 	var path string
 	switch os {
 	case "windows":
-		path, _ = filepath.Abs("_testdata\\TAL-Noisemaker.dll")
+		path, _ = filepath.Abs("_testdata\\TAL-NoiseMaker.dll")
 	case "darwin":
-		path, _ = filepath.Abs("_testdata/TAL-Noisemaker.vst")
+		path, _ = filepath.Abs("_testdata/TAL-NoiseMaker.vst")
 	default:
 		panic(fmt.Sprintf("unsupported OS: %v", os))
 	}
