@@ -165,9 +165,9 @@ func pluginPath() string {
 	var path string
 	switch os {
 	case "windows":
-		path, _ = filepath.Abs("_testdata\\TAL-Noisemaker.dll")
+		path, _ = filepath.Abs("_testdata\\TAL-NoiseMaker.dll")
 	case "darwin":
-		path, _ = filepath.Abs("_testdata/TAL-Noisemaker.vst")
+		path, _ = filepath.Abs("_testdata/TAL-NoiseMaker.vst")
 	default:
 		panic(fmt.Sprintf("unsupported OS: %v", os))
 	}
