@@ -20,6 +20,7 @@ func newGoPlugin(cp *C.CPlugin, c C.HostCallback) {
 	cp.magic = C.int(EffectMagic)
 	cp.numInputs = C.int(p.InputChannels)
 	cp.numOutputs = C.int(p.OutputChannels)
+	cp.initialDelay = C.int32_t(p.LatencySamples)
 	cp.numParams = C.int(len(p.Parameters))
 	cp.version = C.int(p.Version)
 	cp.uniqueID = C.int(uint(p.UniqueID[0])<<24 | uint(p.UniqueID[1])<<16 | uint(p.UniqueID[2])<<8 | uint(p.UniqueID[3])<<0)

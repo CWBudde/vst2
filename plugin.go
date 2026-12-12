@@ -55,6 +55,8 @@ type (
 		Vendor         string
 		InputChannels  int
 		OutputChannels int
+		LatencySamples int32 // Fixed processing delay reported to the host at instantiation.
+		TailSamples    int32 // Remaining output after the last input, in samples.
 		Flags          PluginFlag
 		inputDouble    DoubleBuffer
 		outputDouble   DoubleBuffer
@@ -112,6 +114,8 @@ func (d Dispatcher) dispatchFunc(p Plugin) dispatchFunc {
 			}
 		}
 		switch op {
+		case PlugGetTailSize:
+			return int64(p.TailSamples)
 		case PlugGetVstVersion:
 			return 2400
 		case PlugGetVendorVersion:
