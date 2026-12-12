@@ -766,9 +766,13 @@ type (
 	// reads it concurrently. Use SetValue and RawValue instead, they
 	// access it atomically.
 	Parameter struct {
-		Name              string
-		Unit              string
-		NotAutomated      bool
+		Name         string
+		Unit         string
+		NotAutomated bool
+		// Optional paired accessors for a processor-owned normalized value.
+		// Both must be safe to call on the audio thread.
+		ReadNormalized    func() float32
+		WriteNormalized   func(float32)
 		GetValueLabelFunc func(value float32) string
 		GetValueFunc      func(value float32) float32
 
@@ -787,6 +791,10 @@ type (
 // value the host exchanges with the plugin and it is expected to be in the
 // [0,1] range. It is not passed through GetValueFunc.
 func (e *Parameter) SetValue(value float32) {
+	if e.WriteNormalized != nil {
+		e.WriteNormalized(value)
+		return
+	}
 	atomic.StoreUint32(&e.value, math.Float32bits(value))
 }
 
@@ -794,6 +802,9 @@ func (e *Parameter) SetValue(value float32) {
 // [0,1] range, exactly as it was set by the host or by SetValue. Use
 // GetValue to obtain the mapped physical value instead.
 func (e *Parameter) RawValue() float32 {
+	if e.ReadNormalized != nil {
+		return e.ReadNormalized()
+	}
 	return math.Float32frombits(atomic.LoadUint32(&e.value))
 }
 

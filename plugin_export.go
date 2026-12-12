@@ -3,6 +3,7 @@
 
 package vst2
 
+//#include <stdlib.h>
 //#include "include/vst.h"
 import "C"
 
@@ -41,9 +42,7 @@ func newGoPlugin(cp *C.CPlugin, c C.HostCallback) {
 		cp.flags = cp.flags | C.int(PluginProgramChunks)
 	}
 	p.dispatchFunc = d.dispatchFunc(p)
-	plugins.Lock()
-	plugins.mapping[uintptr(unsafe.Pointer(cp))] = &p
-	plugins.Unlock()
+	updatePlugin(cp, &p)
 }
 
 // global dispatch, calls real plugin dispatch.
@@ -54,12 +53,8 @@ func dispatchPluginBridge(cp *C.CPlugin, opcode int32, index int32, value int64,
 	pluginOpcode := PluginOpcode(opcode)
 	ret := p.dispatchFunc(pluginOpcode, index, value, ptr, opt)
 	if pluginOpcode == plugClose {
-		// delete mutates the map, so this needs the write lock. Holding
-		// only the read lock here races with newGoPlugin's insert and can
-		// crash the host with a concurrent map write.
-		plugins.Lock()
-		defer plugins.Unlock()
-		delete(plugins.mapping, uintptr(unsafe.Pointer(cp)))
+		updatePlugin(cp, nil)
+		C.free(unsafe.Pointer(cp))
 	}
 	return ret
 }
@@ -69,6 +64,9 @@ func dispatchPluginBridge(cp *C.CPlugin, opcode int32, index int32, value int64,
 //export processDoublePluginBridge
 func processDoublePluginBridge(cp *C.CPlugin, in, out **C.double, sampleFrames int32) {
 	p := getPlugin(cp)
+	if p.ProcessDoubleFunc == nil || sampleFrames <= 0 {
+		return
+	}
 	for i := range p.inputDouble.data {
 		p.inputDouble.data[i] = getDoubleChannel(in, i)
 	}
@@ -86,6 +84,9 @@ func processDoublePluginBridge(cp *C.CPlugin, in, out **C.double, sampleFrames i
 //export processFloatPluginBridge
 func processFloatPluginBridge(cp *C.CPlugin, in, out **C.float, sampleFrames int32) {
 	p := getPlugin(cp)
+	if p.ProcessFloatFunc == nil || sampleFrames <= 0 {
+		return
+	}
 	for i := range p.inputFloat.data {
 		p.inputFloat.data[i] = getFloatChannel(in, i)
 	}
@@ -102,12 +103,19 @@ func processFloatPluginBridge(cp *C.CPlugin, in, out **C.float, sampleFrames int
 //
 //export getParameterPluginBridge
 func getParameterPluginBridge(cp *C.CPlugin, index int32) float32 {
-	return getPlugin(cp).Parameters[index].RawValue()
+	params := getPlugin(cp).Parameters
+	if index < 0 || int(index) >= len(params) {
+		return 0
+	}
+	return params[index].RawValue()
 }
 
 // global setParameter, calls real plugin setParameter.
 //
 //export setParameterPluginBridge
 func setParameterPluginBridge(cp *C.CPlugin, index int32, value float32) {
-	getPlugin(cp).Parameters[index].SetValue(value)
+	params := getPlugin(cp).Parameters
+	if index >= 0 && int(index) < len(params) {
+		params[index].SetValue(value)
+	}
 }

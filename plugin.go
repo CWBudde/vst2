@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"pipelined.dev/signal"
@@ -19,14 +20,26 @@ import (
 var (
 	PluginAllocator PluginAllocatorFunc
 
-	// global state for callbacks.
-	plugins = struct {
-		sync.RWMutex
-		mapping map[uintptr]*Plugin
-	}{
-		mapping: map[uintptr]*Plugin{},
-	}
+	// Publish immutable snapshots. Only creation and destruction take the lock.
+	pluginWrite sync.Mutex
+	plugins     atomic.Value // map[*C.CPlugin]*Plugin
 )
+
+func updatePlugin(cp *C.CPlugin, p *Plugin) {
+	pluginWrite.Lock()
+	defer pluginWrite.Unlock()
+	old, _ := plugins.Load().(map[*C.CPlugin]*Plugin)
+	next := make(map[*C.CPlugin]*Plugin, len(old)+1)
+	for key, v := range old {
+		if key != cp {
+			next[key] = v
+		}
+	}
+	if p != nil {
+		next[cp] = p
+	}
+	plugins.Store(next)
+}
 
 type (
 	// PluginAllocatorFunc allocates new plugin instance and its
@@ -55,6 +68,7 @@ type (
 
 	// Dispatcher handles plugin dispatch calls from the host.
 	Dispatcher struct {
+		SetActiveFunc     func(active bool)
 		SetBufferSizeFunc func(size int)
 		SetSampleRateFunc func(sampleRate float64)              // called by host to notify the plugin about a new sample rate, never from within the audio processing callback
 		CanDoFunc         func(PluginCanDoString) CanDoResponse // called by host to query the plugin about its capabilities
@@ -92,6 +106,22 @@ func (d Dispatcher) dispatchFunc(p Plugin) dispatchFunc {
 	}
 	return func(op PluginOpcode, index int32, value int64, ptr unsafe.Pointer, opt float32) int64 {
 		switch op {
+		case plugGetParamName, plugGetParamDisplay, plugGetParamLabel, PlugCanBeAutomated:
+			if index < 0 || int(index) >= len(p.Parameters) {
+				return 0
+			}
+		}
+		switch op {
+		case PlugGetVstVersion:
+			return 2400
+		case PlugGetVendorVersion:
+			return int64(p.Version)
+		case plugStateChanged:
+			if d.SetActiveFunc != nil {
+				d.SetActiveFunc(value != 0)
+			}
+		case plugOpen:
+			return 1
 		case plugClose:
 			freeChunk()
 			if d.CloseFunc != nil {
@@ -148,7 +178,7 @@ func (d Dispatcher) dispatchFunc(p Plugin) dispatchFunc {
 			var e *EventsPtr = (*EventsPtr)(ptr)
 			d.ProcessEventsFunc(e)
 		case plugGetChunk:
-			if d.GetChunkFunc == nil {
+			if d.GetChunkFunc == nil || ptr == nil {
 				return 0
 			}
 			b := d.GetChunkFunc(index > 0)
@@ -162,7 +192,7 @@ func (d Dispatcher) dispatchFunc(p Plugin) dispatchFunc {
 			*(*unsafe.Pointer)(ptr) = chunk
 			return int64(len(b))
 		case plugSetChunk:
-			if d.SetChunkFunc == nil {
+			if d.SetChunkFunc == nil || ptr == nil || value <= 0 || value > 1<<31-1 {
 				return 0
 			}
 			bytes := C.GoBytes(ptr, C.int(value))
@@ -254,7 +284,5 @@ func (h callbackHandler) host(cp *C.CPlugin) Host {
 }
 
 func getPlugin(cp *C.CPlugin) *Plugin {
-	plugins.RLock()
-	defer plugins.RUnlock()
-	return plugins.mapping[uintptr(unsafe.Pointer(cp))]
+	return plugins.Load().(map[*C.CPlugin]*Plugin)[cp]
 }
