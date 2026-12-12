@@ -60,7 +60,7 @@ func (e *EventsPtr) Event(i int) Event {
 	type event struct {
 		eventType
 	}
-	ev := (*event)(C.getEvent((*C.Events)(e), C.int32_t(i)))
+	ev := (*event)(C.vst2GetEvent((*C.Events)(e), C.int32_t(i)))
 	if ev == nil {
 		return nil
 	}
