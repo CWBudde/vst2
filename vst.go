@@ -761,16 +761,19 @@ const (
 type (
 	// Parameter refers to plugin parameter that can be mutated in the pipe.
 	//
-	// The raw normalized value is not an exported field, because the host
-	// reads and writes it from its own thread while the audio callback
-	// reads it concurrently. Use SetValue and RawValue instead, they
-	// access it atomically.
+	// The host and audio thread can call SetValue and RawValue concurrently.
+	// These methods use atomic storage by default. Custom accessors take
+	// responsibility for synchronizing access to the processor's value.
 	Parameter struct {
 		Name         string
 		Unit         string
 		NotAutomated bool
-		// Optional paired accessors for a processor-owned normalized value.
-		// Both must be safe to call on the audio thread.
+		// To use a processor-owned normalized value, set both callbacks
+		// before sharing the parameter. They bypass the internal storage.
+		// ReadNormalized must atomically load the same value that
+		// WriteNormalized atomically stores. Both must be safe to call
+		// concurrently on the host and audio threads without blocking
+		// or allocating.
 		ReadNormalized    func() float32
 		WriteNormalized   func(float32)
 		GetValueLabelFunc func(value float32) string
