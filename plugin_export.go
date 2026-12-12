@@ -14,9 +14,16 @@ import (
 // instantiate go plugin
 //
 //export newGoPlugin
-func newGoPlugin(cp *C.CPlugin, c C.HostCallback) {
+func newGoPlugin(cp *C.CPlugin, c C.HostCallback) C.int {
+	if PluginAllocator == nil {
+		return 0
+	}
 	loadHook()
 	p, d := PluginAllocator(callbackHandler{c}.host(cp))
+	if p.ProcessFloatFunc == nil && p.ProcessDoubleFunc == nil && d.ProcessEventsFunc == nil {
+		return 0
+	}
+	cp.numPrograms = C.int(len(p.Programs))
 	cp.magic = C.int(EffectMagic)
 	cp.numInputs = C.int(p.InputChannels)
 	cp.numOutputs = C.int(p.OutputChannels)
@@ -44,6 +51,7 @@ func newGoPlugin(cp *C.CPlugin, c C.HostCallback) {
 	}
 	p.dispatchFunc = d.dispatchFunc(p)
 	updatePlugin(cp, &p)
+	return 1
 }
 
 // global dispatch, calls real plugin dispatch.

@@ -151,3 +151,49 @@ func (s SysExDataPtr) Bytes() []byte {
 func (s SysExDataPtr) Free() {
 	C.free(unsafe.Pointer(unsafe.Pointer(s.data)))
 }
+
+// MIDIBuffer owns a reusable C event list. The host may read it only
+// during ProcessEvents. Call Free when the plugin closes.
+type MIDIBuffer struct {
+	list *EventsPtr
+	data []MIDIEvent
+}
+
+// NewMIDIBuffer allocates space for up to capacity messages.
+func NewMIDIBuffer(capacity int) *MIDIBuffer {
+	if capacity < 1 || capacity > 1<<20 {
+		panic("invalid MIDI buffer capacity")
+	}
+	e := C.newEvents(C.int32_t(capacity))
+	data := (*[1 << 20]MIDIEvent)(C.calloc(C.size_t(capacity), midiEventSize))[:capacity:capacity]
+	for i := range data {
+		C.setEvent(e, unsafe.Pointer(&data[i]), C.int32_t(i))
+	}
+	e.numEvents = 0
+	return &MIDIBuffer{(*EventsPtr)(e), data}
+}
+
+// Append returns false when the buffer is full.
+func (b *MIDIBuffer) Append(offset int32, data [3]byte) bool {
+	i := b.list.NumEvents()
+	if i == len(b.data) {
+		return false
+	}
+	b.data[i] = MIDIEvent{eventType: MIDI, byteSize: midiEventSize, DeltaFrames: offset, Data: data}
+	b.list.numEvents++
+	return true
+}
+
+// Flush sends all pending messages and resets the buffer for reuse.
+func (b *MIDIBuffer) Flush(send HostProcessEventsFunc) {
+	if b.list.numEvents > 0 {
+		send(b.list)
+		b.list.numEvents = 0
+	}
+}
+
+// Free releases the list and the underlying MIDI messages.
+func (b *MIDIBuffer) Free() {
+	C.free(unsafe.Pointer(&b.data[0]))
+	b.list.Free()
+}

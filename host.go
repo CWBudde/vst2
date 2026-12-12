@@ -5,27 +5,28 @@ import "pipelined.dev/signal"
 type (
 	// Host handles all callbacks from plugin.
 	Host struct {
-		GetSampleRate        HostGetSampleRateFunc
-		GetBufferSize        HostGetBufferSizeFunc
-		GetProcessLevel      HostGetProcessLevelFunc
-		GetTimeInfo          HostGetTimeInfoFunc
-		UpdateDisplay        HostUpdateDisplayFunc
-		Automate             HostAutomateFunc
-		Idle                 HostIdleFunc
-		ProcessEvents        HostProcessEventsFunc
-		IOChanged            HostIOChangedFunc
-		SizeWindow           HostSizeWindowFunc
-		GetInputLatency      HostGetInputLatencyFunc
-		GetOutputLatency     HostGetOutputLatencyFunc
-		GetAutomationState   HostGetAutomationStateFunc
-		GetVendorString      HostGetVendorStringFunc
-		GetProductString     HostGetProductStringFunc
-		GetVendorVersion     HostGetVendorVersionFunc
-		CanDo                HostCanDoFunc
-		GetLanguage          HostGetLanguageFunc
-		GetDirectory         HostGetDirectoryFunc
-		BeginEdit            HostBeginEditFunc
-		EndEdit              HostEndEditFunc
+		GetSampleRate      HostGetSampleRateFunc
+		GetBufferSize      HostGetBufferSizeFunc
+		GetProcessLevel    HostGetProcessLevelFunc
+		GetTimeInfo        HostGetTimeInfoFunc
+		UpdateDisplay      HostUpdateDisplayFunc
+		Automate           HostAutomateFunc
+		Idle               HostIdleFunc
+		ProcessEvents      HostProcessEventsFunc
+		IOChanged          HostIOChangedFunc
+		SetInitialDelay    HostSetInitialDelayFunc
+		SizeWindow         HostSizeWindowFunc
+		GetInputLatency    HostGetInputLatencyFunc
+		GetOutputLatency   HostGetOutputLatencyFunc
+		GetAutomationState HostGetAutomationStateFunc
+		GetVendorString    HostGetVendorStringFunc
+		GetProductString   HostGetProductStringFunc
+		GetVendorVersion   HostGetVendorVersionFunc
+		CanDo              HostCanDoFunc
+		GetLanguage        HostGetLanguageFunc
+		GetDirectory       HostGetDirectoryFunc
+		BeginEdit          HostBeginEditFunc
+		EndEdit            HostEndEditFunc
 	}
 
 	// HostGetSampleRateFunc returns host sample rate.
@@ -44,6 +45,9 @@ type (
 	HostIdleFunc func()
 	// HostProcessEventsFunc is called when the plugin sends MIDI events to the host.
 	HostProcessEventsFunc func(events *EventsPtr)
+	// HostSetInitialDelayFunc updates the plugin delay before notifying the host via IOChanged.
+	HostSetInitialDelayFunc func(samples int32)
+
 	// HostIOChangedFunc is called when plugin I/O configuration has changed. Returns true if supported.
 	HostIOChangedFunc func() bool
 	// HostSizeWindowFunc is called when plugin editor wants to resize. Returns true if supported.

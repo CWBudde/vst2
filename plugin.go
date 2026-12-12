@@ -65,12 +65,16 @@ type (
 		ProcessDoubleFunc
 		ProcessFloatFunc
 		Parameters []*Parameter
+		Programs   []string
 		dispatchFunc
 	}
 
 	// Dispatcher handles plugin dispatch calls from the host.
 	Dispatcher struct {
 		SetActiveFunc     func(active bool)
+		SetProgramFunc    func(int32)
+		GetProgramFunc    func() int32
+		GetTailSizeFunc   func() int32
 		SetBufferSizeFunc func(size int)
 		SetSampleRateFunc func(sampleRate float64)              // called by host to notify the plugin about a new sample rate, never from within the audio processing callback
 		CanDoFunc         func(PluginCanDoString) CanDoResponse // called by host to query the plugin about its capabilities
@@ -114,7 +118,31 @@ func (d Dispatcher) dispatchFunc(p Plugin) dispatchFunc {
 			}
 		}
 		switch op {
+		case plugSetProgram:
+			if d.SetProgramFunc == nil || value < 0 || value >= int64(len(p.Programs)) {
+				return 0
+			}
+			d.SetProgramFunc(int32(value))
+		case plugGetProgram:
+			if d.GetProgramFunc == nil {
+				return 0
+			}
+			return int64(d.GetProgramFunc())
+		case plugGetProgramName, plugGetProgramNameIndexed:
+			if op == plugGetProgramName {
+				if d.GetProgramFunc == nil {
+					return 0
+				}
+				index = d.GetProgramFunc()
+			}
+			if ptr == nil || index < 0 || int(index) >= len(p.Programs) {
+				return 0
+			}
+			copyASCII((*ascii24)(ptr)[:], p.Programs[index])
 		case PlugGetTailSize:
+			if d.GetTailSizeFunc != nil {
+				return int64(d.GetTailSizeFunc())
+			}
 			return int64(p.TailSamples)
 		case PlugGetVstVersion:
 			return 2400
@@ -235,6 +263,7 @@ func (h callbackHandler) host(cp *C.CPlugin) Host {
 		ProcessEvents: func(events *EventsPtr) {
 			C.callbackHost(h.callback, cp, C.int(HostProcessEvents), 0, 0, unsafe.Pointer(events), 0)
 		},
+		SetInitialDelay: func(samples int32) { cp.initialDelay = C.int32_t(samples) },
 		IOChanged: func() bool {
 			return C.callbackHost(h.callback, cp, C.int(HostIOChanged), 0, 0, nil, 0) > 0
 		},

@@ -7,7 +7,7 @@
 #define VSTAPI __attribute__((visibility("default")))
 #endif
 
-void newGoPlugin(CPlugin *plugin, HostCallback c);
+int newGoPlugin(CPlugin *plugin, HostCallback c);
 
 //Go dispatch prototype
 int64_t dispatchPluginBridge(CPlugin *plugin, int32_t opcode, int32_t index, int64_t value, void *ptr, float opt);
@@ -26,12 +26,13 @@ void setParameterPluginBridge(CPlugin *plugin, int32_t paramIndex, float value);
 
 VSTAPI CPlugin* VSTPluginMain(HostCallback c) {
     CPlugin *p = calloc(1,sizeof(CPlugin));
+    if (!p) return NULL;
     p->dispatcher = dispatchPluginBridge;
     p->getParameter = getParameterPluginBridge;
     p->setParameter = setParameterPluginBridge;
     p->processDouble = processDoublePluginBridge;
     p->processFloat = processFloatPluginBridge;
-    newGoPlugin(p, c);
+    if (!newGoPlugin(p, c)) { free(p); return NULL; }
     return p;
 }
 

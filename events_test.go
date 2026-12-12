@@ -54,3 +54,27 @@ func assertPanic(t *testing.T, fn func()) {
 	}()
 	fn()
 }
+
+func TestMIDIBufferReuse(t *testing.T) {
+	b := vst2.NewMIDIBuffer(1)
+	defer b.Free()
+	data := [3]byte{0x91, 60, 100}
+	count := 0
+	send := func(list *vst2.EventsPtr) {
+		event := list.Event(0).(*vst2.MIDIEvent)
+		if list.NumEvents() != 1 || event.DeltaFrames != int32(count) || event.Data != data {
+			t.Errorf("bad MIDI event %+v", event)
+		}
+		count++
+	}
+	for i := 0; i < 2; i++ {
+		if !b.Append(int32(i), data) || b.Append(20, data) {
+			t.Fatal("capacity")
+		}
+		b.Flush(send)
+		b.Flush(send)
+	}
+	if count != 2 {
+		t.Fatalf("sent %d blocks", count)
+	}
+}
