@@ -1,5 +1,4 @@
-//go:build !plugin
-// +build !plugin
+//go:build !plugin && amd64 && (darwin || windows)
 
 package vst2_test
 
