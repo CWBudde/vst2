@@ -5,8 +5,8 @@
 typedef struct CPlugin CPlugin;
 typedef struct Events Events;
 
-typedef	int64_t (*HostCallback) (CPlugin* plugin, int32_t opcode, int32_t index, int64_t value, void* ptr, float opt);
-typedef int64_t (*DispatchProc) (CPlugin* plugin, int32_t opcode, int32_t index, int64_t value, void* ptr, float opt);
+typedef	intptr_t (*HostCallback) (CPlugin* plugin, int32_t opcode, int32_t index, intptr_t value, void* ptr, float opt);
+typedef intptr_t (*DispatchProc) (CPlugin* plugin, int32_t opcode, int32_t index, intptr_t value, void* ptr, float opt);
 typedef void (*ProcessFloatFunc) (CPlugin* plugin, float** inputs, float** outputs, int32_t sampleFrames);
 typedef void (*ProcessDoubleFunc) (CPlugin* plugin, double** inputs, double** outputs, int32_t sampleFrames);
 typedef void (*SetParameterProc) (CPlugin* plugin, int32_t index, float parameter);
@@ -40,9 +40,9 @@ struct CPlugin
 	int32_t flags;
 
 	// Reserved for Host, must be 0.
-	int64_t resvd1;
+	intptr_t resvd1;
 	// Reserved for Host, must be 0.
-	int64_t resvd2;
+	intptr_t resvd2;
 
 	// InitialDelay is for algorithms which need input in the first place.
 	// This value should be initialized in a resume state.

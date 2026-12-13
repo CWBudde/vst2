@@ -12,6 +12,11 @@ void newGoPlugin(CPlugin *plugin, HostCallback c);
 //Go dispatch prototype
 int64_t dispatchPluginBridge(CPlugin *plugin, int32_t opcode, int32_t index, int64_t value, void *ptr, float opt);
 
+// Keep the plugin entry point ABI pointer-sized on 32-bit platforms.
+static intptr_t dispatchFromHost(CPlugin *plugin, int32_t opcode, int32_t index, intptr_t value, void *ptr, float opt) {
+    return (intptr_t)dispatchPluginBridge(plugin, opcode, index, value, ptr, opt);
+}
+
 //Go processDouble prototype
 void processDoublePluginBridge(CPlugin *plugin, double ** inputs, double ** outputs, int32_t sampleFrames);
 
@@ -26,7 +31,7 @@ void setParameterPluginBridge(CPlugin *plugin, int32_t paramIndex, float value);
 
 VSTAPI CPlugin* VSTPluginMain(HostCallback c) {
     CPlugin *p = calloc(1,sizeof(CPlugin));
-    p->dispatcher = dispatchPluginBridge;
+    p->dispatcher = dispatchFromHost;
     p->getParameter = getParameterPluginBridge;
     p->setParameter = setParameterPluginBridge;
     p->processDouble = processDoublePluginBridge;

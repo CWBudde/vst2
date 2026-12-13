@@ -4,9 +4,14 @@
 //Go callback prototype
 int64_t hostCallbackBridge(CPlugin *plugin, int32_t opcode, int32_t index, int64_t value, void *ptr, float opt);
 
+// The native VstIntPtr slots follow the process architecture. Go uses int64.
+static intptr_t dispatchToGo(CPlugin *plugin, int32_t opcode, int32_t index, intptr_t value, void *ptr, float opt) {
+	return (intptr_t)hostCallbackBridge(plugin, opcode, index, value, ptr, opt);
+}
+
 //Bridge function to call entry point on Effect
 CPlugin * loadPluginHostBridge(EntryPoint load){
-	return load((HostCallback)hostCallbackBridge);
+	return load(dispatchToGo);
 }
 
 // Bridge to call dispatch function of loaded plugin

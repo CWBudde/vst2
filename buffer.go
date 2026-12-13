@@ -9,6 +9,9 @@ import (
 	"pipelined.dev/signal"
 )
 
+// The array view must fit in the target's signed address space even for doubles.
+const maxChannelFrames = (1 << (27 + 3*(unsafe.Sizeof(uintptr(0))/8))) - 1
+
 type (
 	// DoubleBuffer is a samples buffer for VST ProcessDouble function.
 	DoubleBuffer struct {
@@ -44,7 +47,7 @@ func (b DoubleBuffer) Read(s signal.Floating) int {
 
 	// copy data.
 	for c := 0; c < s.Channels(); c++ {
-		row := (*[1 << 30]C.double)(unsafe.Pointer(b.data[c]))
+		row := (*[maxChannelFrames]C.double)(unsafe.Pointer(b.data[c]))
 		for i := 0; i < frames; i++ {
 			s.SetSample(s.BufferIndex(c, i), float64(row[i]))
 		}
@@ -61,7 +64,7 @@ func (b DoubleBuffer) Write(s signal.Floating) int {
 
 	// copy data.
 	for c := 0; c < s.Channels(); c++ {
-		row := (*[1 << 30]C.double)(unsafe.Pointer(b.data[c]))
+		row := (*[maxChannelFrames]C.double)(unsafe.Pointer(b.data[c]))
 		for i := 0; i < frames; i++ {
 			(*row)[i] = C.double(s.Sample(s.BufferIndex(c, i)))
 		}
@@ -83,7 +86,7 @@ func (b DoubleBuffer) NumChannels() int {
 // Channel returns slice that's backed by C array and stores samples from
 // single channel.
 func (b DoubleBuffer) Channel(i int) []float64 {
-	return (*(*[1 << 30]float64)(unsafe.Pointer(b.data[i])))[:b.Frames:b.Frames]
+	return (*(*[maxChannelFrames]float64)(unsafe.Pointer(b.data[i])))[:b.Frames:b.Frames]
 }
 
 // Free the allocated memory.
@@ -114,7 +117,7 @@ func (b FloatBuffer) Read(s signal.Floating) int {
 
 	// copy data.
 	for c := 0; c < s.Channels(); c++ {
-		row := (*[1 << 30]C.float)(unsafe.Pointer(b.data[c]))
+		row := (*[maxChannelFrames]C.float)(unsafe.Pointer(b.data[c]))
 		for i := 0; i < frames; i++ {
 			s.SetSample(s.BufferIndex(c, i), float64(row[i]))
 		}
@@ -131,7 +134,7 @@ func (b FloatBuffer) Write(s signal.Floating) int {
 
 	// copy data.
 	for c := 0; c < s.Channels(); c++ {
-		row := (*[1 << 30]C.float)(unsafe.Pointer(b.data[c]))
+		row := (*[maxChannelFrames]C.float)(unsafe.Pointer(b.data[c]))
 		for i := 0; i < frames; i++ {
 			(*row)[i] = C.float(s.Sample(s.BufferIndex(c, i)))
 		}
@@ -153,7 +156,7 @@ func (b FloatBuffer) NumChannels() int {
 // Channel returns slice that's backed by C array and stores samples from
 // single channel.
 func (b FloatBuffer) Channel(i int) []float32 {
-	return (*(*[1 << 30]float32)(unsafe.Pointer(b.data[i])))[:b.Frames:b.Frames]
+	return (*(*[maxChannelFrames]float32)(unsafe.Pointer(b.data[i])))[:b.Frames:b.Frames]
 }
 
 // Free the allocated memory.
