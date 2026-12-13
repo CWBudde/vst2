@@ -3,60 +3,32 @@
 package vst2
 
 /*
-#include <dlfcn.h>
+#cgo LDFLAGS: -framework CoreFoundation
+#include <CoreFoundation/CoreFoundation.h>
 #include <stdlib.h>
-#include <stdint.h>
 #include <string.h>
-#include <pthread.h>
 
-// Resolve CoreFoundation at runtime so a host can also be cross-compiled
-// with a Darwin libc toolchain. The module stays resident for all bundles.
-static pthread_once_t cf_once = PTHREAD_ONCE_INIT;
-static void *(*file_url)(void *,const uint8_t *,long,unsigned char);
-static void *(*create_bundle)(void *,void *);
-static void *(*create_string)(void *,const char *,uint32_t);
-static void *(*function_named)(void *,void *);
-static void *(*info_value)(void *,void *);
-static unsigned char (*get_string)(void *,char *,long,uint32_t);
-static void (*release_cf)(void *);
-static void load_cf(void) {
-    void *lib = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",RTLD_LAZY|RTLD_LOCAL);
-    if (!lib) return;
-    file_url = dlsym(lib,"CFURLCreateFromFileSystemRepresentation");
-    create_bundle = dlsym(lib,"CFBundleCreate");
-    create_string = dlsym(lib,"CFStringCreateWithCString");
-    function_named = dlsym(lib,"CFBundleGetFunctionPointerForName");
-    info_value = dlsym(lib,"CFBundleGetValueForInfoDictionaryKey");
-    get_string = dlsym(lib,"CFStringGetCString");
-    release_cf = dlsym(lib,"CFRelease");
-}
 static void *open_bundle(const char *path, const char *entry, uintptr_t *handle, char *name, long capacity) {
-    pthread_once(&cf_once, load_cf);
-    if (!file_url || !create_bundle || !create_string || !function_named || !release_cf) return NULL;
-    void *url = file_url(NULL,(const uint8_t *)path,strlen(path),1);
+    CFURLRef url = CFURLCreateFromFileSystemRepresentation(NULL,(const UInt8 *)path,strlen(path),true);
     if (!url) return NULL;
-    void *bundle = create_bundle(NULL,url);
-    release_cf(url);
+    CFBundleRef bundle = CFBundleCreate(NULL,url);
+    CFRelease(url);
     if (!bundle) return NULL;
-    const uint32_t utf8 = 0x08000100;
-    void *key = create_string(NULL,entry,utf8);
-    void *symbol = key ? function_named(bundle,key) : NULL;
-    if (key) release_cf(key);
+    CFStringRef key = CFStringCreateWithCString(NULL,entry,kCFStringEncodingUTF8);
+    void *symbol = key ? CFBundleGetFunctionPointerForName(bundle,key) : NULL;
+    if (key) CFRelease(key);
     if (!symbol) {
-        release_cf(bundle);
+        CFRelease(bundle);
         return NULL;
     }
     *handle = (uintptr_t)bundle;
-    key = create_string(NULL,"CFBundleName",utf8);
-    if (key) {
-        // The info dictionary owns this value.
-        void *value = info_value ? info_value(bundle,key) : NULL;
-        if (!value || !get_string || !get_string(value,name,capacity,utf8)) name[0]=0;
-        release_cf(key);
-    }
+    // The info dictionary owns this value.
+    CFTypeRef value = CFBundleGetValueForInfoDictionaryKey(bundle,kCFBundleNameKey);
+    if (value && CFGetTypeID(value)==CFStringGetTypeID() &&
+        !CFStringGetCString((CFStringRef)value,name,capacity,kCFStringEncodingUTF8)) name[0]=0;
     return symbol;
 }
-static void close_bundle(uintptr_t handle) { release_cf((void *)handle); }
+static void close_bundle(uintptr_t handle) { CFRelease((CFBundleRef)handle); }
 */
 import "C"
 
