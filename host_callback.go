@@ -178,12 +178,15 @@ func NoopHostCallback() HostCallbackFunc {
 }
 
 // Plugin new instance of VST plugin with provided callback.
-// This function also calls dispatch with EffOpen opcode.
+// Call Start on the returned plugin to dispatch EffOpen.
 func (v *VST) Plugin(c HostCallbackFunc) *Plugin {
 	if v.main == nil || c == nil {
 		return nil
 	}
 	p := (*C.CPlugin)(C.loadPluginHostBridge(v.main))
+	if p == nil || int32(p.magic) != EffectMagic || p.dispatcher == nil {
+		return nil
+	}
 	callbacks.Lock()
 	callbacks.mapping[unsafe.Pointer(p)] = c
 	callbacks.Unlock()
@@ -219,6 +222,16 @@ func (p *Plugin) Flags() PluginFlag {
 	return PluginFlag(p.p.flags)
 }
 
+// CanAccumulate reports whether the legacy process callback is present.
+func (p *Plugin) CanAccumulate() bool {
+	return p.p.process != nil
+}
+
+// ProcessAccumulating adds audio to out. Call only when CanAccumulate is true.
+func (p *Plugin) ProcessAccumulating(in, out FloatBuffer) {
+	C.processAccumulatingHostBridge(p.p, in.cArray(), out.cArray(), C.int32_t(in.Frames))
+}
+
 // ProcessDouble audio with VST plugin.
 func (p *Plugin) ProcessDouble(in, out DoubleBuffer) {
 	C.processDoubleHostBridge(
@@ -251,12 +264,12 @@ func (p *Plugin) SetParamValue(index int, value float32) {
 
 // CanProcessFloat32 checks if plugin can process float32.
 func (p *Plugin) CanProcessFloat32() bool {
-	return PluginFlag(p.p.flags)&PluginFloatProcessing == PluginFloatProcessing
+	return p.p.processFloat != nil && PluginFlag(p.p.flags)&PluginFloatProcessing == PluginFloatProcessing
 }
 
 // CanProcessFloat64 checks if plugin can process float64.
 func (p *Plugin) CanProcessFloat64() bool {
-	return PluginFlag(p.p.flags)&PluginDoubleProcessing == PluginDoubleProcessing
+	return p.p.processDouble != nil && PluginFlag(p.p.flags)&PluginDoubleProcessing == PluginDoubleProcessing
 }
 
 // Start executes the PlugOpen opcode.
@@ -268,7 +281,7 @@ func (p *Plugin) Start() {
 func (p *Plugin) Close() {
 	p.Dispatch(plugClose, 0, 0, nil, 0.0)
 	callbacks.Lock()
-	delete(callbacks.mapping, unsafe.Pointer(p))
+	delete(callbacks.mapping, unsafe.Pointer(p.p))
 	callbacks.Unlock()
 }
 

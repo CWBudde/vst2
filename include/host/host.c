@@ -14,6 +14,11 @@ int64_t dispatchHostBridge(CPlugin *plugin, int32_t opcode, int32_t index, int64
 	return plugin->dispatcher(plugin, opcode, index, value, ptr, opt);
 }
 
+// VST 2.3 legacy process adds to existing output samples.
+void processAccumulatingHostBridge(CPlugin *plugin, float **inputs, float **outputs, int32_t sampleFrames){
+	plugin->process(plugin, inputs, outputs, sampleFrames);
+}
+
 // Bridge to call process replacing function of loaded plugin
 void processDoubleHostBridge(CPlugin *plugin, double ** inputs, double ** outputs, int32_t sampleFrames){
 	plugin -> processDouble(plugin, inputs, outputs, sampleFrames);

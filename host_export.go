@@ -20,7 +20,8 @@ func hostCallbackBridge(p *C.CPlugin, opcode int32, index int32, value int64, pt
 	c, ok := callbacks.mapping[unsafe.Pointer(p)]
 	callbacks.RUnlock()
 	if !ok {
-		panic("plugin was closed")
+		// The entry point can query the host before returning the instance.
+		return 0
 	}
 
 	if c == nil {

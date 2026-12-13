@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"unsafe"
 )
 
@@ -36,7 +37,12 @@ func init() {
 
 // Open loads the plugin entry point into memory. It's SO in linux.
 func Open(path string) (*VST, error) {
-	handle := C.dlopen(stringToCString(path), C.RTLD_LAZY)
+	// dlerror is thread-local and returns memory owned by the loader.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	name := C.CString(path)
+	defer C.free(unsafe.Pointer(name))
+	handle := C.dlopen(name, C.RTLD_LAZY)
 	if handle == nil {
 		return nil, fmt.Errorf("failed loading vst: %v", dlerror())
 	}
@@ -44,9 +50,13 @@ func Open(path string) (*VST, error) {
 	// clear previous errors as stated in the man.
 	C.dlerror()
 
-	m := C.dlsym(handle, stringToCString(main))
+	symbol := C.CString(main)
+	defer C.free(unsafe.Pointer(symbol))
+	m := C.dlsym(handle, symbol)
 	if m == nil {
-		return nil, fmt.Errorf("failed finding vst main: %v", dlerror())
+		err := fmt.Errorf("failed finding vst main: %v", dlerror())
+		C.dlclose(handle)
+		return nil, err
 	}
 
 	return &VST{
@@ -57,13 +67,13 @@ func Open(path string) (*VST, error) {
 }
 
 func dlerror() string {
-	CError := C.dlerror()
-	defer C.free(unsafe.Pointer(CError))
-	return C.GoString(CError)
+	return C.GoString(C.dlerror())
 }
 
 // Close frees plugin handle.
 func (m *VST) Close() error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	if C.dlclose(unsafe.Pointer(m.handle)) != 0 {
 		return fmt.Errorf("error unloading vst: %v", dlerror())
 	}
